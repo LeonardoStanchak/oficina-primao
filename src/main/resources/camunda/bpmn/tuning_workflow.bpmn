@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:camunda="http://camunda.org/schema/1.0/bpmn"
+                  id="Definitions_1"
+                  targetNamespace="http://bpmn.io/schema/bpmn"
+                  exporter="TorqueFlow Mechanic"
+                  exporterVersion="1.0">
+
+  <bpmn:process id="TorqueFlow_Main_Process" name="TorqueFlow Mechanic - Tuning Workflow" isExecutable="true">
+
+    <!-- Listeners Globais -->
+    <bpmn:extensionElements>
+      <camunda:executionListener event="start" delegateExpression="${auditExecutionListener}" />
+      <camunda:executionListener event="end" delegateExpression="${telemetryListener}" />
+    </bpmn:extensionElements>
+
+    <!-- INÍCIO -->
+    <bpmn:startEvent id="StartEvent" name="Solicitação de Tuning">
+      <bpmn:outgoing>Flow_StartToEligibility</bpmn:outgoing>
+    </bpmn:startEvent>
+
+    <!-- Verificação de elegibilidade -->
+    <bpmn:serviceTask id="EligibilityCheck" name="Verificar elegibilidade"
+                      camunda:class="br.com.torqueflow.mechanic.process.delegate.EligibilityDecisionDelegate">
+      <bpmn:incoming>Flow_StartToEligibility</bpmn:incoming>
+      <bpmn:outgoing>Flow_EligibilityGateway</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:exclusiveGateway id="EligibilityGateway" name="Elegível?">
+      <bpmn:incoming>Flow_EligibilityGateway</bpmn:incoming>
+      <bpmn:outgoing>Flow_NotEligible</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Eligible</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <!-- Encerramento caso não elegível -->
+    <bpmn:endEvent id="End_NotEligible" name="Tuning não permitido">
+      <bpmn:incoming>Flow_NotEligible</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <!-- Criação do job -->
+    <bpmn:serviceTask id="RegisterJob" name="Registrar TuningJob"
+                      camunda:delegateExpression="${autoSchedulingDelegate}">
+      <bpmn:incoming>Flow_Eligible</bpmn:incoming>
+      <bpmn:outgoing>Flow_UserApproval</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <!-- Aprovação manual -->
+    <bpmn:userTask id="UserApproval" name="Aprovar agendamento do tuning"
+                   camunda:assignee="technician_lead">
+      <bpmn:incoming>Flow_UserApproval</bpmn:incoming>
+      <bpmn:outgoing>Flow_ExecuteJob</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <!-- Execução real -->
+    <bpmn:serviceTask id="ExecuteTuning" name="Executar tuning"
+                      camunda:class="br.com.torqueflow.mechanic.process.delegate.ExecutionDelegate">
+      <bpmn:incoming>Flow_ExecuteJob</bpmn:incoming>
+      <bpmn:outgoing>Flow_TestResult</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <!-- Gateway de teste -->
+    <bpmn:exclusiveGateway id="TestGateway" name="Teste de performance OK?">
+      <bpmn:incoming>Flow_TestResult</bpmn:incoming>
+      <bpmn:outgoing>Flow_TestFailed</bpmn:outgoing>
+      <bpmn:outgoing>Flow_TestPassed</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:serviceTask id="ReExecution" name="Reexecutar ajuste"
+                      camunda:class="br.com.torqueflow.mechanic.process.delegate.ExecutionDelegate">
+      <bpmn:incoming>Flow_TestFailed</bpmn:incoming>
+      <bpmn:outgoing>Flow_TestResult</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:endEvent id="End_Success" name="Tuning finalizado com sucesso">
+      <bpmn:incoming>Flow_TestPassed</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <!-- Flows -->
+    <bpmn:sequenceFlow id="Flow_StartToEligibility" sourceRef="StartEvent" targetRef="EligibilityCheck"/>
+    <bpmn:sequenceFlow id="Flow_EligibilityGateway" sourceRef="EligibilityCheck" targetRef="EligibilityGateway"/>
+    <bpmn:sequenceFlow id="Flow_NotEligible" sourceRef="EligibilityGateway" targetRef="End_NotEligible">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${!eligible}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Eligible" sourceRef="EligibilityGateway" targetRef="RegisterJob">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${eligible}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_UserApproval" sourceRef="RegisterJob" targetRef="UserApproval"/>
+    <bpmn:sequenceFlow id="Flow_ExecuteJob" sourceRef="UserApproval" targetRef="ExecuteTuning"/>
+    <bpmn:sequenceFlow id="Flow_TestResult" sourceRef="ExecuteTuning" targetRef="TestGateway"/>
+    <bpmn:sequenceFlow id="Flow_TestFailed" sourceRef="TestGateway" targetRef="ReExecution">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${status == 'FAILED'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_TestPassed" sourceRef="TestGateway" targetRef="End_Success">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${status == 'SUCCESS'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+
+  </bpmn:process>
+</bpmn:definitions>

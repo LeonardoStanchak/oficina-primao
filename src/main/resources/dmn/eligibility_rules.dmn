@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/"
+             xmlns:feel="https://www.omg.org/spec/FEEL/20140401"
+             id="EligibilityRules"
+             name="Eligibility Rules"
+             namespace="https://torqueflow.mechanic/rules">
+
+  <decision id="eligibilityDecision" name="Vehicle Eligibility">
+    <decisionTable hitPolicy="FIRST">
+      <input id="vehicleTypeInput" label="Vehicle Type">
+        <inputExpression typeRef="string">vehicleType</inputExpression>
+      </input>
+
+      <input id="vehicleYearInput" label="Vehicle Year">
+        <inputExpression typeRef="integer">year</inputExpression>
+      </input>
+
+      <output id="eligibleOutput" label="Eligible" typeRef="boolean"/>
+
+      <rule id="Rule_1">
+        <inputEntry>"DIESEL"</inputEntry>
+        <inputEntry>-</inputEntry>
+        <outputEntry>false</outputEntry>
+      </rule>
+
+      <rule id="Rule_2">
+        <inputEntry>-</inputEntry>
+        <inputEntry>&lt; 2015</inputEntry>
+        <outputEntry>false</outputEntry>
+      </rule>
+
+      <rule id="Rule_3">
+        <inputEntry>-</inputEntry>
+        <inputEntry>&gt;= 2015</inputEntry>
+        <outputEntry>true</outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+</definitions>

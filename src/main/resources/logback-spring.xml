@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration scan="true" scanPeriod="60 seconds">
+
+    <!-- =============================== -->
+    <!--      CONTEXTO DO SISTEMA        -->
+    <!-- =============================== -->
+    <property name="APP_NAME" value="TorqueFlow-Mechanic" />
+    <property name="LOG_PATH" value="logs" />
+    <property name="LOG_FILE" value="${LOG_PATH}/${APP_NAME}.log" />
+    <property name="MAX_FILE_SIZE" value="20MB" />
+    <property name="MAX_HISTORY" value="15" />
+    <property name="TOTAL_SIZE_CAP" value="2GB" />
+
+    <!-- =============================== -->
+    <!--         PADRÃO DE LOG JSON      -->
+    <!-- =============================== -->
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder class="net.logstash.logback.encoder.LoggingEventCompositeJsonEncoder">
+            <providers>
+                <timestamp>
+                    <timeZone>UTC</timeZone>
+                    <fieldName>timestamp</fieldName>
+                </timestamp>
+                <pattern>
+                    <pattern>
+                        {
+                        "level": "%level",
+                        "thread": "%thread",
+                        "logger": "%logger{36}",
+                        "message": "%replace(%msg){'\n','\\\\n'}",
+                        "exception": "%replace(%ex){'\n','\\\\n'}",
+                        "traceId": "%X{traceId}",
+                        "businessKey": "%X{businessKey}",
+                        "processInstanceId": "%X{processInstanceId}",
+                        "user": "%X{user}",
+                        "httpMethod": "%X{httpMethod}",
+                        "path": "%X{path}",
+                        "status": "%X{status}"
+                        }
+                    </pattern>
+                </pattern>
+            </providers>
+        </encoder>
+    </appender>
+
+    <!-- =============================== -->
+    <!--          ARQUIVO PRINCIPAL      -->
+    <!-- =============================== -->
+    <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${LOG_FILE}</file>
+        <encoder class="net.logstash.logback.encoder.LoggingEventCompositeJsonEncoder">
+            <providers>
+                <timestamp>
+                    <timeZone>UTC</timeZone>
+                </timestamp>
+                <pattern>
+                    <pattern>
+                        {
+                        "level": "%level",
+                        "thread": "%thread",
+                        "logger": "%logger{36}",
+                        "message": "%replace(%msg){'\n','\\\\n'}",
+                        "exception": "%replace(%ex){'\n','\\\\n'}",
+                        "traceId": "%X{traceId}",
+                        "businessKey": "%X{businessKey}",
+                        "processInstanceId": "%X{processInstanceId}",
+                        "user": "%X{user}"
+                        }
+                    </pattern>
+                </pattern>
+            </providers>
+        </encoder>
+
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>${LOG_PATH}/${APP_NAME}.%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
+            <maxFileSize>${MAX_FILE_SIZE}</maxFileSize>
+            <maxHistory>${MAX_HISTORY}</maxHistory>
+            <totalSizeCap>${TOTAL_SIZE_CAP}</totalSizeCap>
+        </rollingPolicy>
+    </appender>
+
+    <!-- =============================== -->
+    <!--         PERFIS DE AMBIENTE       -->
+    <!-- =============================== -->
+    <springProfile name="dev">
+        <root level="DEBUG">
+            <appender-ref ref="CONSOLE" />
+        </root>
+    </springProfile>
+
+    <springProfile name="prod">
+        <root level="INFO">
+            <appender-ref ref="CONSOLE" />
+            <appender-ref ref="FILE" />
+        </root>
+    </springProfile>
+
+    <!-- =============================== -->
+    <!--      LOGS CAMUNDA / SPRING      -->
+    <!-- =============================== -->
+    <logger name="org.camunda" level="INFO" />
+    <logger name="org.springframework" level="INFO" />
+    <logger name="org.hibernate.SQL" level="WARN" />
+    <logger name="org.hibernate.type.descriptor.sql.BasicBinder" level="WARN" />
+    <logger name="br.com.torqueflow" level="DEBUG" />
+
+</configuration>

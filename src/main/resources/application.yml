@@ -1,0 +1,54 @@
+spring:
+  application:
+    name: TorqueFlow-Mechanic
+  datasource:
+    url: jdbc:postgresql://postgres:5432/torqueflow
+    driver-class-name: org.postgresql.Driver
+    username: torqueflow
+    password: torque123
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    locations: classpath:db/migration
+
+server:
+  port: 8080
+
+camunda:
+  bpm:
+    admin-user:
+      id: admin
+      password: admin
+    filter:
+      create: All Tasks
+    database:
+      type: postgres
+    history-level: full
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, metrics, prometheus
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+
+logging:
+  level:
+    root: INFO
+  appender:
+    console:
+      name: CONSOLE
+  pattern:
+    console: "%clr(%d{yyyy-MM-dd HH:mm:ss}){faint} %clr(%-5level) %clr([%t]){faint} %clr(%logger{36}){cyan} : %msg%n"
+
+  file:
+    name: /logs/torqueflow.log
